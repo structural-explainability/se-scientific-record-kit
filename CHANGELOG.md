@@ -117,7 +117,6 @@ Always last. Get situated for release.
 If Mac/linux, use `bash sit.sh`.
 
 ```shell
-./rel.ps1
 ./sit.ps1
 uvx cffconvert --validate
 uvx --with packaging validate-pyproject pyproject.toml
