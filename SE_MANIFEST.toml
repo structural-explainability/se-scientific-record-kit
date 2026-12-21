@@ -1,0 +1,95 @@
+# ============================================================
+# SE_MANIFEST.toml (Repository Declaration)
+# ============================================================
+# validate with:
+# uvx se-manifest-schema validate-manifest --strict
+
+schema = "se-manifest-schema"
+schema_version = "0.7.0"
+schema_url = "https://raw.githubusercontent.com/structural-explainability/se-manifest-schema/main/manifest-schema.toml"
+
+# === Framework Context ===
+
+[meta]
+framework = "Structural Explainability"
+framework_url = "https://github.com/structural-explainability"
+purpose = "Declares this repository's role in the Structural Explainability ecosystem."
+
+# === Repository Identity ===
+
+[repository]
+organization = "structural-explainability"
+name = "se-scientific-record-kit"
+class = "engine"
+kind = "scientific-record-kit"
+status = "active"
+since = "2026"
+summary = "Canonical Scientific Record Preservation contract and the standard-library record integrity checker that verifies Structural Explainability research repositories against it."
+
+# === Layer Position ===
+
+[layer]
+space = "research-method"
+role = "scientific-record-engine"
+
+# === Dependency Declarations ===
+
+[depends]
+required = []
+optional = []
+
+# === Provided Artifacts ===
+
+[provides]
+artifacts = [
+    "scientific-record-preservation-contract",
+    "record-integrity-checker",
+    "checksum-manifest-engine",
+    "record-integrity-validation-suite",
+]
+
+# === Scope ===
+
+[scope]
+includes = [
+    "canonical scientific record preservation contract",
+    "normative record formats",
+    "record integrity verification from git objects",
+    "checksum manifest generation and verification",
+    "trusted-base comparison of scientific records",
+    "Must Fail and Must Pass validation against disposable repositories",
+]
+
+excludes = [
+    "experimental instruments",
+    "research questions, predictions, or results",
+    "domain-specific scientific records",
+    "interpretation of research outcomes",
+    "GitHub ruleset configuration",
+    "consuming repository workflows",
+    "claims of truth, correctness, legitimacy, obligation, or enforcement",
+]
+
+# === Validation ===
+
+[validation]
+entrypoint = "uvx se-manifest-schema validate-manifest"
+strict_entrypoint = "uvx se-manifest-schema validate-manifest --strict"
+tag_entrypoint = "uvx se-manifest-schema check-version --require-tag"
+
+# === Governance ===
+
+[naming]
+pattern = "se-scientific-record-kit"
+
+[governance]
+authority = "structural-explainability"
+
+# === External references ===
+
+[citation]
+cff = "CITATION.cff"
+preferred = "software"
+
+[traceability]
+identifier_map = "none"

@@ -1,0 +1,65 @@
+# ============================================================
+# zensical.toml (ALL-PY-REPOS)
+# ============================================================
+# Updated: 2026-12-06
+#
+# WHAT: Zensical builds the Markdown files in docs/ into a website in site/.
+#
+# WHY: Professional work must be communicated, not just completed.
+#      A project website explains the purpose, methods, and results
+#      so others can evaluate, reproduce, and reuse the work.
+#
+# REQ: pyproject.toml docs dependency group includes zensical
+#      and mkdocstrings[python] (for the API page).
+#
+# OBS: The menu is built from the files and folders in docs/.
+# OBS: Zensical's standard Markdown extensions are on:
+#      !!! notes, ??? collapsible notes, <details markdown>,
+#      mermaid diagrams, task lists, tabs, and code highlighting.
+# OBS: docs/api.md is generated from docstrings in src/.
+# OBS: The docs workflow publishes site/ to GitHub Pages.
+#
+# HOW: Build to check for errors, or preview in a browser
+#      (refreshes as files change; Ctrl+C stops):
+#
+#   uv run --group docs zensical build
+#   uv run --group docs zensical serve --open
+# ============================================================
+
+[project]
+site_name = "SE Scientific Record Kit" # CUSTOM: Name shown in the browser tab.
+site_url = "https://structural-explainability.github.io/se-scientific-record-kit/"
+repo_url = "https://github.com/structural-explainability/se-scientific-record-kit"
+repo_name = "se-scientific-record-kit"
+site_description = "Scientific record preservation contract and record integrity checker" # CUSTOM: Short description.
+docs_dir = "docs"
+site_dir = "site" # WHY: Generated output; ignored by Git.
+edit_uri = "edit/main/docs/" # WHY: "Edit this page" links to GitHub.
+
+[project.extra]
+social = [
+    { icon = "fontawesome/brands/github", link = "https://github.com/structural-explainability/se-scientific-record-kit" },
+]
+
+# WHY: No [project.markdown_extensions] table, so Zensical's full standard set
+#      stays on. Adding that table replaces the whole set.
+
+[project.theme]
+language = "en"
+features = [
+    "content.code.copy", # WHY: Copy button so commands are pasted, not retyped.
+    "navigation.footer", # WHY: Previous/Next links at the bottom of each page.
+    "navigation.expand", # WHY: Menu sections start open.
+    "navigation.indexes", # WHY: A folder's index.md is its section page.
+    "navigation.path", # WHY: Shows where the page sits in the site.
+    "navigation.top", # WHY: Back-to-top button.
+    "navigation.tracking", # WHY: Address bar follows the current heading.
+    "toc.follow", # WHY: Page outline follows the reader.
+]
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"] # WHY: Find the package in src/ without installing it.
+
+[project.plugins.mkdocstrings.handlers.python.options]
+show_submodules = true # WHY: One ::: line documents every module.
+show_source = false # WHY: Keep the page short; the code is on GitHub.
