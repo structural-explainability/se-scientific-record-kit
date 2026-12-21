@@ -38,12 +38,15 @@ and this project adheres to **[Semantic Versioning](https://semver.org/spec/v2.0
 - Must Fail 12 test for changing a consumer's selected checker commit
   together with a scientific record.
 - Phase 0C and 0D task list in `contracts/TODO.md`.
-
-### Changed
-
-- Preservation infrastructure no longer includes `tools/record-integrity/`:
+- Preservation infrastructure does not include `tools/record-integrity/`:
   a consuming repository holds only the trusted workflow that selects
   the checker commit.
+- Separated scientific record verification into smaller,
+  independently reviewable checks aligned with contract obligations.
+- Separated individual manifest entry validation from
+  whole-manifest validation.
+- Reduced all source code cyclomatic complexity ratings
+  to Radon A or B.
 
 ---
 
@@ -95,6 +98,8 @@ npx markdownlint-cli2 --fix
 
 # check complexity; no output is good
 uvx radon cc src/se_scientific_record_kit -s -a -n C
+uvx radon cc src/se_scientific_record_kit -s -a
+uvx radon mi src/se_scientific_record_kit -s
 ```
 
 Required. Update GitHub Actions and

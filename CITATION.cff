@@ -24,7 +24,7 @@ authors:
 repository-code: "https://github.com/structural-explainability/se-scientific-record-kit"
 url: "https://github.com/structural-explainability/se-scientific-record-kit"
 
-license: MIT
+license: Apache-2.0
 
 abstract: >
   SE Scientific Record Kit holds the canonical Scientific Record

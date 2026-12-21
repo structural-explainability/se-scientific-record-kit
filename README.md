@@ -6,32 +6,39 @@
 [![uv managed](https://img.shields.io/badge/uv-managed-DE5FE9?logo=uv)](https://docs.astral.sh/uv/)
 [![ty type checked](https://img.shields.io/badge/ty-type_checked-DE5FE9)](https://docs.astral.sh/ty/)
 [![Zensical docs](https://img.shields.io/badge/Zensical-docs-blue)](https://zensical.org/)
-[![License](https://img.shields.io/badge/license-MIT-yellow.svg)](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/LICENSE)
 
 [![CI](https://github.com/structural-explainability/se-scientific-record-kit/actions/workflows/ci-python-zensical.yml/badge.svg?branch=main)](https://github.com/structural-explainability/se-scientific-record-kit/actions/workflows/ci-python-zensical.yml)
 [![Links](https://github.com/structural-explainability/se-scientific-record-kit/actions/workflows/links.yml/badge.svg?branch=main)](https://github.com/structural-explainability/se-scientific-record-kit/actions/workflows/links.yml)
 
-> The scientific record preservation contract
-> and its record integrity checker.
+> Preserve scientific records and verify the integrity of
+> research registrations, frozen inputs, results, and interpretations.
 
 ## Overview
 
-[Structural Explainability](https://github.com/structural-explainability)
-research repositories preserve their scientific record by addition:
-finalized commitments and observations are immutable,
-and interpretations are revised only by new records.
+The SE Scientific Record Kit provides a preservation contract
+and a command-line integrity checker for Git-based research repositories.
 
-This kit owns:
+Developed for
+[Structural Explainability](https://github.com/structural-explainability),
+the kit can be used by any research repository that adopts the contract.
+
+Scientific records are preserved by addition.
+Finalized commitments and observations are immutable.
+Revised interpretations are recorded separately,
+preserving the original interpretations.
+
+The kit provides:
 
 - the canonical
-  [Scientific Record Preservation contract](contracts/RECORD_PRESERVATION.md)
+  [Scientific Record Preservation contract](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/contracts/RECORD_PRESERVATION.md)
   (draft 0.2.0), including its normative record formats;
 - the record integrity checker that verifies a repository against it.
 
 The checker uses only the Python standard library.
-It reads git objects rather than the working tree,
-so a checkout's line-ending conversion cannot mask a change.
-It never modifies the repository it checks.
+It reads Git objects directly,
+so line-ending conversions in the working tree cannot mask changes.
+The `check` command never modifies the repository it examines.
 
 ## Use
 
@@ -66,11 +73,17 @@ A consuming repository's trusted record integrity workflow
 selects the checker by a full reviewed commit SHA of this repository,
 from the protected base (contract REQ-H04).
 A commit supplied by a proposed change is never used.
-The workflow runs that commit without installing it:
+
+Given sibling checkout directories `kit` (trusted checker)
+and `candidate` (repository under review), run from their
+common parent directory:
 
 ```shell
-PYTHONPATH=<kit-checkout>/src python -m se_scientific_record_kit check --base origin/main
+uv run --directory kit/src --no-project --isolated --python 3.15 python -E -m se_scientific_record_kit check --repo ../../candidate --base origin/main
 ```
+
+The checker runs directly from the trusted source checkout
+without installing either project.
 
 Each checker version is rehearsed once in a disposable repository.
 Each consuming repository verifies its integration separately
@@ -78,20 +91,20 @@ Each consuming repository verifies its integration separately
 
 ## Checks and Reason Codes
 
-| Code | Requirement |
-| --- | --- |
-| `MANIFEST_FILE_MODIFIED` / `_ADDED` / `_MISSING`, `MANIFEST_MALFORMED` | REQ-F01, F02, F04 |
-| `TAG_MISSING`, `TAG_CONTENT_MISMATCH` | REQ-F01..F04, H03 |
-| `TAG_MULTIPLE`, `TAG_ORPHAN`, `TAG_MALFORMED` | REQ-H02, F07 |
-| `CONTRACT_MISSING` | REQ-P03 |
-| `STATUS_MISSING`, `STATUS_INVALID`, `STATUS_REASON_MISSING` | REQ-F02, section 6 |
-| `FREEZE_REFERENCE_MISSING`, `FREEZE_TAG_MISSING`, `FREEZE_TAG_NOT_ACCEPTED`, `FREEZE_COMMIT_MISMATCH` | REQ-P02 |
-| `RUN_NOT_FINALIZED`, `RUN_ID_MALFORMED` | REQ-F07 |
-| `RUN_UNREGISTERED`, `RUN_REGISTRATION_NOT_PRIOR`, `RUN_DUPLICATE_REGISTRATION`, `RUN_ID_MISMATCH` | REQ-R05 |
-| `REF_RUN_MISSING`, `REF_RUN_NOT_FINALIZED`, `REF_INTERPRETATION_MISSING`, `INTERPRETATION_INVALID` | REQ-R02, R04 |
-| `REGISTRATION_CHANGED` / `_DELETED`, `INTERPRETATION_CHANGED` / `_DELETED` (with `--base`) | REQ-R03, R05 |
-| `FINALIZED_CHANGED` / `_DELETED` / `_REVERTED` (with `--base`) | REQ-F04, F07 |
-| `CHECKER_CHANGED_WITH_RECORDS` (with `--base`) | Section 9, Must Fail 12 |
+| Code                                                                                                  | Requirement             |
+| ----------------------------------------------------------------------------------------------------- | ----------------------- |
+| `MANIFEST_FILE_MODIFIED` / `_ADDED` / `_MISSING`, `MANIFEST_MALFORMED`                                | REQ-F01, F02, F04       |
+| `TAG_MISSING`, `TAG_CONTENT_MISMATCH`                                                                 | REQ-F01..F04, H03       |
+| `TAG_MULTIPLE`, `TAG_ORPHAN`, `TAG_MALFORMED`                                                         | REQ-H02, F07            |
+| `CONTRACT_MISSING`                                                                                    | REQ-P03                 |
+| `STATUS_MISSING`, `STATUS_INVALID`, `STATUS_REASON_MISSING`                                           | REQ-F02, section 6      |
+| `FREEZE_REFERENCE_MISSING`, `FREEZE_TAG_MISSING`, `FREEZE_TAG_NOT_ACCEPTED`, `FREEZE_COMMIT_MISMATCH` | REQ-P02                 |
+| `RUN_NOT_FINALIZED`, `RUN_ID_MALFORMED`                                                               | REQ-F07                 |
+| `RUN_UNREGISTERED`, `RUN_REGISTRATION_NOT_PRIOR`, `RUN_DUPLICATE_REGISTRATION`, `RUN_ID_MISMATCH`     | REQ-R05                 |
+| `REF_RUN_MISSING`, `REF_RUN_NOT_FINALIZED`, `REF_INTERPRETATION_MISSING`, `INTERPRETATION_INVALID`    | REQ-R02, R04            |
+| `REGISTRATION_CHANGED` / `_DELETED`, `INTERPRETATION_CHANGED` / `_DELETED` (with `--base`)            | REQ-R03, R05            |
+| `FINALIZED_CHANGED` / `_DELETED` / `_REVERTED` (with `--base`)                                        | REQ-F04, F07            |
+| `CHECKER_CHANGED_WITH_RECORDS` (with `--base`)                                                        | Section 9, Must Fail 12 |
 
 `RUN_REGISTRATION_NOT_PRIOR` holds when the registration is absent from the
 first parent of the run's finalization commit. With `--base`, it also holds
@@ -118,28 +131,26 @@ Not covered by the checker (contract section 9, Validation Responsibility):
 - Contract section 10 limits: unregistered executions, execution time
   and stale validation.
 
-## Developer Command Reference
+---
 
-```shell
-uv sync
-uv run pytest
-uv run ruff check .
-uv run ty check
-uv run --group docs zensical build
-```
+<!--- links must be absolute for pypi home page -->
 
 ## Annotations
 
-[.annotations/annotations.md](.annotations/annotations.md)
+[.annotations/annotations.md](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/.annotations/annotations.md)
 
 ## Changelog
 
-[CHANGELOG.md](CHANGELOG.md)
+[CHANGELOG.md](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/CHANGELOG.md)
 
 ## Citation
 
-[CITATION.cff](CITATION.cff)
+[CITATION.cff](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/CITATION.cff)
+
+## Contributing
+
+[CONTRIBUTING.md](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/CONTRIBUTING.md)
 
 ## License
 
-[MIT](LICENSE)
+[Apache 2.0](https://github.com/structural-explainability/se-scientific-record-kit/blob/main/LICENSE)

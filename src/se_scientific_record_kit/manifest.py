@@ -34,6 +34,22 @@ def render(files: Mapping[str, bytes]) -> bytes:
     return "".join(lines).encode()
 
 
+def _parse_entry(raw: str, number: int) -> tuple[str, str]:
+    """Validate one manifest line and return its path and digest."""
+    hexdigest, sep, path = raw.partition("  ")
+    if (
+        not sep
+        or len(hexdigest) != 64
+        or any(c not in "0123456789abcdef" for c in hexdigest)
+        or not path
+        or path.startswith("/")
+        or "\\" in path
+        or ".." in path.split("/")
+    ):
+        raise ManifestFormatError(f"line {number} is malformed")
+    return path, hexdigest
+
+
 def parse(data: bytes) -> dict[str, str]:
     """Parse manifest bytes into {relative path: hex digest}."""
     if b"\r" in data:
@@ -43,17 +59,7 @@ def parse(data: bytes) -> dict[str, str]:
     entries: dict[str, str] = {}
     previous: bytes | None = None
     for number, raw in enumerate(data.decode().splitlines(), start=1):
-        hexdigest, sep, path = raw.partition("  ")
-        if (
-            not sep
-            or len(hexdigest) != 64
-            or any(c not in "0123456789abcdef" for c in hexdigest)
-            or not path
-            or path.startswith("/")
-            or "\\" in path
-            or ".." in path.split("/")
-        ):
-            raise ManifestFormatError(f"line {number} is malformed")
+        path, hexdigest = _parse_entry(raw, number)
         if path in entries:
             raise ManifestFormatError(f"line {number} duplicates {path}")
         if previous is not None and path.encode() <= previous:

@@ -200,8 +200,12 @@ class Checker:
             self.accepted_tags[key] = tags[0]
 
     def _check_finalized(self, key: RecordKey) -> None:
-        """REQ-F01..F04: manifest matches content; tag matches content."""
-        directory = key.directory
+        """REQ-F01..F04. Verify finalized content against its manifest and tag."""
+        self._check_manifest(key.directory)
+        self._check_finalization_tag(key)
+
+    def _check_manifest(self, directory: str) -> None:
+        """Verify that the manifest matches the directory contents."""
         contents = self._files_under(directory)
         try:
             manifest = parse(contents[MANIFEST_NAME])
@@ -224,6 +228,9 @@ class Checker:
                     "MANIFEST_FILE_MODIFIED", f"{directory}/{path}", "digest differs"
                 )
 
+    def _check_finalization_tag(self, key: RecordKey) -> None:
+        """Verify that the finalization tag identifies the current contents."""
+        directory = key.directory
         tag = self.accepted_tags.get(key)
         if tag is None:
             if not any(
@@ -295,9 +302,20 @@ class Checker:
         return found
 
     def _check_runs(self, registrations: dict[RecordKey, str]) -> set[RecordKey]:
-        """Check run records; return keys of finalized runs."""
+        """Verify run records and reconcile them with registrations."""
         finalized: set[RecordKey] = set()
         references: dict[tuple[str, str], list[str]] = defaultdict(list)
+
+        for key in self._iter_finalized_runs():
+            finalized.add(key)
+            self._check_finalized(key)
+            self._check_run_file(key, registrations, references)
+
+        self._reconcile_registrations(registrations, references, finalized)
+        return finalized
+
+    def _iter_finalized_runs(self) -> Iterable[RecordKey]:
+        """Validate result paths and yield finalized run identifiers."""
         paths = [p for p in self.files if p.startswith(RESULTS + "/")]
         for path in paths:
             if path.count("/") < 3:
@@ -327,25 +345,37 @@ class Checker:
                         "run directories on main must be finalized (REQ-F07)",
                     )
                     continue
-                finalized.add(key)
-                self._check_finalized(key)
-                record_path = f"{directory}/{RUN_RECORD}"
-                if record_path not in self.files:
-                    self.report.error(
-                        "STATUS_MISSING", directory, f"missing {RUN_RECORD}"
-                    )
-                    continue
-                record = _load_toml(
-                    self.report,
-                    "RUN_RECORD_INVALID",
-                    record_path,
-                    self.files[record_path],
-                )
-                if record is None:
-                    continue
-                self._check_run_record(
-                    key, record_path, record, registrations, references
-                )
+                yield key
+
+    def _check_run_file(
+        self,
+        key: RecordKey,
+        registrations: dict[RecordKey, str],
+        references: dict[tuple[str, str], list[str]],
+    ) -> None:
+        """Load and verify the record file for a finalized run."""
+        directory = key.directory
+        record_path = f"{directory}/{RUN_RECORD}"
+        if record_path not in self.files:
+            self.report.error("STATUS_MISSING", directory, f"missing {RUN_RECORD}")
+            return
+        record = _load_toml(
+            self.report,
+            "RUN_RECORD_INVALID",
+            record_path,
+            self.files[record_path],
+        )
+        if record is None:
+            return
+        self._check_run_record(key, record_path, record, registrations, references)
+
+    def _reconcile_registrations(
+        self,
+        registrations: dict[RecordKey, str],
+        references: dict[tuple[str, str], list[str]],
+        finalized: set[RecordKey],
+    ) -> None:
+        """Detect duplicate registration references and outstanding registrations."""
         for (freeze, run_id), dirs in references.items():
             if len(dirs) > 1:
                 self.report.error(
@@ -358,7 +388,6 @@ class Checker:
                 self.report.warn(
                     "OUTSTANDING_REGISTRATION", path, "no finalized run record yet"
                 )
-        return finalized
 
     def _check_run_record(
         self,
@@ -368,6 +397,7 @@ class Checker:
         registrations: dict[RecordKey, str],
         references: dict[tuple[str, str], list[str]],
     ) -> None:
+        """Verify run status, identity, freeze reference, and prior registration."""
         status = record.get("status")
         if status is None:
             self.report.error("STATUS_MISSING", record_path, "no status")
@@ -389,7 +419,16 @@ class Checker:
                 f"record names {ref_freeze}/{ref_run}; directory is {key.freeze}/{key.run}",
             )
 
-        # REQ-P02: the freeze's accepted tag resolves to the recorded commit.
+        self._check_freeze_reference(key, record_path, record)
+        self._check_prior_registration(key, registrations)
+
+    def _check_freeze_reference(
+        self,
+        key: RecordKey,
+        record_path: str,
+        record: dict,
+    ) -> None:
+        """REQ-P02. Verify the accepted freeze tag resolves to the recorded commit."""
         freeze_tag, freeze_commit = (
             record.get("freeze_tag"),
             record.get("freeze_commit"),
@@ -418,7 +457,12 @@ class Checker:
                 f"{freeze_tag} does not resolve to {freeze_commit}",
             )
 
-        # REQ-R05: registered on main before execution.
+    def _check_prior_registration(
+        self,
+        key: RecordKey,
+        registrations: dict[RecordKey, str],
+    ) -> None:
+        """REQ-R05. Verify evidence of prior registration."""
         if key not in registrations:
             self.report.error(
                 "RUN_UNREGISTERED", key.directory, "no registration for this run"
@@ -447,7 +491,14 @@ class Checker:
             )
 
     def _check_interpretations(self, runs: set[RecordKey]) -> None:
-        """REQ-R02, REQ-R04."""
+        """REQ-R02, REQ-R04. Verify interpretations and their references."""
+        ids, records = self._load_interpretations()
+        for path, record in records.items():
+            self._check_supporting_runs(path, record, runs)
+            self._check_superseded_interpretations(path, record, ids)
+
+    def _load_interpretations(self) -> tuple[set[str], dict[str, dict]]:
+        """Collect interpretations with valid paths, TOML, and matching identifiers."""
         ids: set[str] = set()
         records: dict[str, dict] = {}
         for path, data in sorted(self.files.items()):
@@ -469,52 +520,74 @@ class Checker:
                 continue
             ids.add(stem)
             records[path] = record
-        for path, record in records.items():
-            supports = record.get("supports")
-            if not isinstance(supports, list) or not supports:
+        return ids, records
+
+    def _check_supporting_runs(
+        self,
+        path: str,
+        record: dict,
+        runs: set[RecordKey],
+    ) -> None:
+        """Verify each interpretation cites at least one finalized supporting run."""
+        supports = record.get("supports")
+        if not isinstance(supports, list) or not supports:
+            self.report.error(
+                "INTERPRETATION_INVALID",
+                path,
+                "supports must list at least one run",
+            )
+            supports = []
+        for ref in supports:
+            parts = str(ref).split("/")
+            key = RecordKey(parts[0], parts[1]) if len(parts) == 2 else None
+            if key is None or not any(
+                p.startswith(key.directory + "/") for p in self.files
+            ):
                 self.report.error(
-                    "INTERPRETATION_INVALID",
+                    "REF_RUN_MISSING", path, f"supporting run {ref} does not exist"
+                )
+            elif key not in runs:
+                self.report.error(
+                    "REF_RUN_NOT_FINALIZED",
                     path,
-                    "supports must list at least one run",
+                    f"supporting run {ref} is not finalized",
                 )
-                supports = []
-            for ref in supports:
-                parts = str(ref).split("/")
-                key = RecordKey(parts[0], parts[1]) if len(parts) == 2 else None
-                if key is None or not any(
-                    p.startswith(key.directory + "/") for p in self.files
-                ):
-                    self.report.error(
-                        "REF_RUN_MISSING", path, f"supporting run {ref} does not exist"
-                    )
-                elif key not in runs:
-                    self.report.error(
-                        "REF_RUN_NOT_FINALIZED",
-                        path,
-                        f"supporting run {ref} is not finalized",
-                    )
-            supersedes = record.get("supersedes", [])
-            if not isinstance(supersedes, list):
+
+    def _check_superseded_interpretations(
+        self,
+        path: str,
+        record: dict,
+        ids: set[str],
+    ) -> None:
+        """Verify that each superseded interpretation exists."""
+        supersedes = record.get("supersedes", [])
+        if not isinstance(supersedes, list):
+            self.report.error(
+                "INTERPRETATION_INVALID", path, "supersedes must be a list"
+            )
+            supersedes = []
+        for ref in supersedes:
+            if ref not in ids:
                 self.report.error(
-                    "INTERPRETATION_INVALID", path, "supersedes must be a list"
+                    "REF_INTERPRETATION_MISSING",
+                    path,
+                    f"superseded interpretation {ref} does not exist",
                 )
-                supersedes = []
-            for ref in supersedes:
-                if ref not in ids:
-                    self.report.error(
-                        "REF_INTERPRETATION_MISSING",
-                        path,
-                        f"superseded interpretation {ref} does not exist",
-                    )
 
     def _check_against_base(self) -> None:
-        """REQ-R03, REQ-R05, REQ-F07, Must Fail 12."""
+        """Compare scientific records with the trusted base."""
         assert self.base is not None
+        self._check_existing_records(self.base)
+        self._check_finalized_directories(self.base)
+        self._check_infrastructure_changes(self.base)
+
+    def _check_existing_records(self, base: str) -> None:
+        """REQ-R03, REQ-R05. Verify existing registrations and interpretations."""
         for root, noun in (
             (REGISTRATIONS, "REGISTRATION"),
             (INTERPRETATIONS, "INTERPRETATION"),
         ):
-            for path, data in self.repo.files(self.base, root).items():
+            for path, data in self.repo.files(base, root).items():
                 if path not in self.files:
                     self.report.error(
                         f"{noun}_DELETED", path, "removed since the trusted base"
@@ -524,8 +597,10 @@ class Checker:
                         f"{noun}_CHANGED", path, "modified since the trusted base"
                     )
 
+    def _check_finalized_directories(self, base: str) -> None:
+        """REQ-F07. Verify preservation of finalized freezes and results."""
         base_files = {
-            p for root in (FREEZES, RESULTS) for p in self.repo.files(self.base, root)
+            p for root in (FREEZES, RESULTS) for p in self.repo.files(base, root)
         }
         for path in sorted(p for p in base_files if p.endswith("/" + MANIFEST_NAME)):
             directory = path.removesuffix("/" + MANIFEST_NAME)
@@ -540,13 +615,15 @@ class Checker:
                     directory,
                     "manifest removed from finalized directory",
                 )
-            elif head_tree != self.repo.tree_id(self.base, directory):
+            elif head_tree != self.repo.tree_id(base, directory):
                 self.report.error(
                     "FINALIZED_CHANGED", directory, "finalized directory changed"
                 )
 
+    def _check_infrastructure_changes(self, base: str) -> None:
+        """Must Fail 12. Detect infrastructure changes accompanying record changes."""
         changed = (
-            self.repo.git("diff", "--name-only", "-z", self.base, self.head)
+            self.repo.git("diff", "--name-only", "-z", base, self.head)
             .stdout.decode()
             .split("\0")
         )

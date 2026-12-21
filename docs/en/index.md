@@ -17,13 +17,26 @@ with a trusted prior state of main.
 
 ## Trusted Validation
 
-Package distribution supports ordinary use and does not establish trust.
+Package distribution supports ordinary use.
+It does not establish trust.
+
 A consuming repository's trusted workflow selects the checker
-by a full reviewed commit SHA from the protected base (contract REQ-H04)
-and runs it without installing it:
+by a full reviewed commit SHA from the protected base (contract REQ-H04).
+A commit supplied by a proposed change is never used to select the checker.
+
+Given two sibling checkout directories:
+
+- `kit` - the trusted checker.
+- `candidate` - the repository under review.
+
+Run from their common parent directory:
 
 ```shell
-PYTHONPATH=<kit-checkout>/src python -m se_scientific_record_kit check --base origin/main
+uv run --directory kit/src --no-project --isolated --python 3.15 python -E -m se_scientific_record_kit check --repo ../../candidate --base origin/main
 ```
+
+The checker runs directly from the trusted source checkout
+without installing either project.
+The same command works on Windows, macOS, and Linux.
 
 See the [API Reference](api.md) for the checker's modules.
