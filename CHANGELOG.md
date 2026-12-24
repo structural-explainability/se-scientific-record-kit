@@ -100,10 +100,10 @@ uvx pup-clean@latest
 uvx pup-clean@latest --delete
 npx markdownlint-cli2 --fix
 
-# check complexity; no output is good
-uvx radon cc src/se_scientific_record_kit -s -a -n C
-uvx radon cc src/se_scientific_record_kit -s -a
-uvx radon mi src/se_scientific_record_kit -s
+# check complexity; no output is good C or below is good
+uvx radon cc src -s -a -n C
+uvx radon cc src -s -a
+uvx radon mi src -s
 ```
 
 Required. Update GitHub Actions and
