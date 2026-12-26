@@ -14,6 +14,8 @@ and this project adheres to **[Semantic Versioning](https://semver.org/spec/v2.0
 ### Changed
 
 - Changed license to Apache 2.0.
+- Allowed repeated headings in `contracts/RECORD_PRESERVATION.md`
+  with a Markdown lint comment; no requirement changed.
 
 ---
 

@@ -1,5 +1,7 @@
 # Scientific Record Preservation
 
+<!-- markdownlint-disable MD024 -->
+
 Version: 0.2.0
 
 Status: Draft
@@ -560,3 +562,5 @@ supersedes = []                # interpretation ids
 5. Section 9: Must Fail 12 in a consuming repository covers the
    trusted workflow and its selected checker commit;
    Must Fail 15 is allocated to ruleset verification.
+
+<!-- markdownlint-enable MD024 -->
